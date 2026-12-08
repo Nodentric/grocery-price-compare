@@ -1,43 +1,75 @@
 # Grocery Price Compare
 
-A grocery price comparison app for Sri Lanka. Add the items you need to buy
-and it shows the price of each item at four supermarkets — Keells, Cargills,
-Arpico and SPAR — with per-store basket totals and the cheapest store
-highlighted, so you can see at a glance where your whole basket costs least.
+Add the groceries you need to buy and compare their prices at four Sri
+Lankan supermarkets — Keells, Cargills, Arpico and SPAR — with per-store
+basket totals and the cheapest store highlighted, so you can see at a
+glance where your whole basket costs least.
+
+This is a standalone app built for Vercel. It is a plain Vite + React
+app (JavaScript, no TypeScript, no Bun, no Muse SDK), with a Vercel
+serverless function for live price fetching. Your basket is saved in
+the browser's localStorage — no database is needed.
 
 ## How it works
 
-- Add grocery items to your basket (with quantity and an optional note).
-- Prices are fetched from each supermarket's own online store: SPAR and
-  Arpico are read directly; Keells and Cargills, whose sites block plain
-  automated access, are read by a browsing agent.
-- Each item shows the matched product, price, pack size and a link to the
-  store, with alternative matches you can swap in.
-- Prices refresh daily and on demand (Refresh button / per-item refresh).
-- Keells and Cargills prices can take a while to arrive; a check that does
-  not resolve within 10 minutes becomes a retryable timed-out state rather
-  than an invented price.
+- Add grocery items with a quantity and an optional brand/size note, or
+  tap a Staples chip (Rice 1kg, White sugar 1kg, Milk powder 400g, …).
+- Prices are fetched live from each supermarket's own online store:
+  SPAR (`spar2u.lk`, Shopify) and Arpico (`myarpico.com`, OpenCart) are
+  read directly by the serverless function in `api/prices.js`.
+- Keells and Cargills block plain automated access (Cloudflare /
+  session-gated sites), so they are shown as **unavailable** with a link
+  to check on their own sites. **A price is never invented** — if a
+  fetch fails, that store shows "Couldn't fetch" / "No match" and the
+  totals say "checked so far" until all four stores resolve.
+- Each item shows the matched product, price, pack size and a link to
+  the store, with alternative matches you can swap in ("Use this").
+- Refresh one item or the whole basket. Totals use the highlighted
+  match for each item.
 
-## Important: this will NOT run as-is on GitHub Pages
+## Deploy on Vercel
 
-This is a Muse full-stack app (a "space"), not a static site. It is a React
-client (`client/`) plus server actions (`server/src/actions.ts`) backed by a
-database (Drizzle schema and migrations in `drizzle/`), with a scheduled
-daily price refresh. It needs its server, database and scheduled refresh to
-run, so it cannot be deployed by serving the files from GitHub Pages or any
-other static host.
+1. In Vercel, **Add New → Project → Import** this GitHub repository.
+2. Framework preset: **Vite** (Vercel detects it from `vercel.json`).
+3. Build command: `npm run build`
+4. Output directory: `dist`
+5. Deploy. No environment variables are needed for v1.
 
-This repository is a **code backup** of the app as built in Muse.
+The API route is `GET /api/prices?item=Rice%201kg` — it returns JSON
+with a `stores` object for `spar`, `arpico`, `keells` and `cargills`.
 
-## Tech
+## Run locally
 
-- TypeScript, React 19, Tailwind CSS 4, Recharts, TanStack Query
-- Server: Bun, Drizzle ORM
-- Package manager: Bun 1.3.10 (`bun run typecheck`, `bun run build`)
+```bash
+npm install
+npm run dev        # http://localhost:5173 (API route needs `vercel dev`)
+npm run build      # builds the client into dist/
+npm run preview    # serves the built client
+```
+
+To test the price API locally, use the Vercel CLI:
+
+```bash
+npx vercel dev
+# then open http://localhost:3000/api/prices?item=Rice%201kg
+```
 
 ## Layout
 
-- `client/` — React client (entry `client/src/App.tsx`)
-- `server/src/` — server actions and database schema
-- `drizzle/` — SQL migrations
-- `AGENTS.md` — notes for the Muse builder that maintains this artifact
+- `src/App.jsx` — the whole UI (basket, verdict, add form, store rows)
+- `src/styles.css` — paper-grey / ink + one deep green theme, dark mode
+- `src/main.jsx` — React entry point
+- `api/prices.js` — Vercel serverless function (Node) that fetches
+  SPAR + Arpico live and returns Keells/Cargills as unavailable
+- `vercel.json` — Vite framework, `npm run build`, output `dist`
+
+## Known limits
+
+- Keells and Cargills cannot be fetched by a plain serverless function;
+  they need a real browser (which Vercel functions don't provide). Their
+  prices are therefore unavailable in this build, with a link out to
+  each store's own search. If those two ever publish an accessible
+  search API, `api/prices.js` is the one file to extend.
+- SPAR and Arpico prices depend on those sites' current search-page
+  markup; if a site redesigns, the parsers in `api/prices.js` may need
+  updating. A failed parse returns "Couldn't fetch", never a fake price.
